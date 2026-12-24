@@ -102,28 +102,38 @@ The aim is that a change to Java source alone does not repeat the earlier steps 
 
 ### GraalVM native image (v4)
 
-The [`optomised-v4` Dockerfile](https://github.com/mm-camelcase/user-service/blob/optomised-v4/Dockerfile#L15) compiles the service with the GraalVM `nativeCompile` Gradle task and copies the executable into `ubuntu:22.04`. No JVM is needed at run time.
+The [`optomised-v4` Dockerfile](https://github.com/mm-camelcase/user-service/blob/optomised-v4/Dockerfile#L15) compiles the service with the GraalVM `nativeCompile` Gradle task and copies the executable into `ubuntu:22.04`. No JVM is needed at run time. The published image dates from 3 January 2025 and the branch no longer builds (see [How to reproduce](#how-to-reproduce)).
 
 The usual trade-offs of native images are longer builds, platform-specific binaries, and extra configuration for code that relies on reflection. Build time was not measured here.
 
 ## How to reproduce
 
-You need Docker, `git`, `curl` and Python with [`psrecord`](tools/psrecord/README.md). Port 8080 must be free.
+You need Docker, `git`, `curl` and Python with [`psrecord`](tools/psrecord/README.md). Port 8080 must be free. Remove the old `user-service` container before starting another.
 
-Build and run a variant (shown for v4; v1 to v3 work the same way):
+The quickest way is to run a published image:
+
+```sh
+docker run -d --name user-service -p 8080:8080 camelcasemm/user-service:optomised-v4
+docker logs user-service | grep "Started UserApplication"
+```
+
+Change the tag to run another variant.
+
+To build from source (shown for v2):
 
 ```sh
 git clone https://github.com/mm-camelcase/user-service.git
 cd user-service
-git checkout optomised-v4
-docker build -t user-service:v4 .
-docker run -d --name user-service -p 8080:8080 user-service:v4
-docker logs user-service | grep "Started UserApplication"
+git checkout optomised-v2
+docker build -t user-service:v2 .
+docker run -d --name user-service -p 8080:8080 user-service:v2
 ```
 
-To skip the build, run a published image, for example `camelcasemm/user-service:optomised-v4`.
+What builds today (checked 24 December 2026):
 
-v0.5 is different. It copies a jar built outside Docker (`./gradlew build` first), and its base image `openjdk:17-jdk-slim` is no longer on Docker Hub, so it does not build as it stands. Use the published image for v0.5.
+- v1 and v2 build. v3 has the same Dockerfile as v2 and was not built separately.
+- v4 does **not** build. The branch head asks for `io.micrometer:micrometer-system`, which does not exist. The commit before it, `9e445f3`, gets further, then fails because the GraalVM 22.3 builder image cannot download `native-image`: the component catalogue it uses returns 404. Use the published image.
+- v0.5 does not build. It copies a jar built outside Docker, and its base image `openjdk:17-jdk-slim` is no longer on Docker Hub.
 
 Then measure. In one terminal, find the process ID and start `psrecord`:
 
@@ -140,4 +150,4 @@ cd optimised-java
 bash scripts/load-test.sh
 ```
 
-Stop `psrecord` with Ctrl-C when the script finishes. `psrecord` needs to see the process, so run it on the Docker host. With Docker Desktop, containers run inside its own virtual machine and the PID is not visible from your shell.
+Stop `psrecord` with Ctrl-C when the script finishes. `psrecord` needs to see the process, so run it on the Docker host. With Docker Desktop on macOS or Windows, containers run inside its own virtual machine and the PID is not visible from your shell.
