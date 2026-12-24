@@ -25,7 +25,7 @@ How each column was measured:
 
 ### What the numbers show
 
-- **Image size:** the native image is 55% smaller than the single-stage JDK image. It is only 9% smaller than the distroless JVM image (122.9 MB against 135.3 MB), because its runtime stage is `ubuntu:22.04` with extra packages installed. Unpacked on disk it is not smaller at all: 297 MB against 283 MB.
+- **Image size:** the native image is 55% smaller than the single-stage JDK image. It is only 9% smaller than the distroless JVM image (122.9 MB against 135.3 MB), because its runtime stage is `ubuntu:22.04` with extra packages installed. Unpacked on disk it is not smaller at all: `docker images` shows 297 MB against 283 MB.
 - **Startup:** the native build started about 20 times faster than the distroless JVM build. The 5 runs ranged from 7.4 to 9.7 s for v2 and from 0.42 to 0.47 s for v4.
 - **Memory:** against the JVM run, real memory for the native build was 39% lower at peak and 40% lower on average. Virtual memory was about 81% lower (1.7 GB against 8.9 GB).
 - **CPU:** average CPU was 92% lower (1.6% against 19.6%) and peak CPU 96% lower (7% against 160%). The run is short, so the JVM figures include its warm-up. This says nothing about throughput.
@@ -33,7 +33,7 @@ How each column was measured:
 ### Limits of these measurements
 
 - Memory and CPU come from one run of each build. The load is light and sequential: a couple of hundred `curl` requests with pauses between them.
-- Startup times are from a development machine that was also doing other work. They depend heavily on the machine: under heavier load v2 took 14 to 18 s.
+- Startup times are from a development machine that was also doing other work. They depend heavily on the machine and on what else it is running.
 - Sampling once a second can miss short peaks.
 - The builds are not identical apart from packaging. The v4 branch also adds Micrometer Prometheus dependencies and an actuator endpoint.
 
