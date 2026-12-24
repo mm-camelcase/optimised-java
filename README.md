@@ -1,282 +1,153 @@
 # Java Optimised
 
-Java Optimised is a project focused on enhancing Java/Spring Boot workflows and deployments by improving build times, reducing image sizes, and lowering memory and CPU usage. It demonstrates optimisation techniques across build workflows, deployments, and runtime performance, using a basic User Service application—a CRUD API built with Spring Boot and Spring Data JPA—as a test service for evaluating these strategies.
+Five builds of one small Spring Boot 3.3 / Java 17 CRUD service, from a single-stage JDK image to a GraalVM native image, with what was measured for each. The compressed image went from 273.1 MB to 122.9 MB, and the native build started in 0.43 s against 8.70 s for the distroless JVM build and used about 40% less memory than a JVM run under the same light load.
 
----
+The Java code, Dockerfiles and CI workflows are not in this repository. Each variant is a branch of [`mm-camelcase/user-service`](https://github.com/mm-camelcase/user-service). This repository holds the results, the load script and the method.
 
-## Table of Contents
-- [Java Optimised](#java-optimised)
-- [Optimisation Areas](#optimisation-areas)
-  - [1. Build Workflow Optimisations](#1-build-workflow-optimisations)
-    - [Multi-Stage Builds](#multi-stage-builds)
-    - [Gradle & Docker Caching](#gradle--docker-caching)
-  - [2. Runtime Performance Optimisations](#2-runtime-performance-optimisations)
-    - [Lightweight Runtime Image](#lightweight-runtime-image)
-    - [GraalVM Native Image](#graalvm-native-image)
-- [Potential Cost Savings](#-potential-cost-savings)
-- [Further Optimisation Techniques](#further-optimisation-techniques)
----
+## Results
 
-## Optimisation Areas
+| Variant (branch) | What it does | Image, compressed (MB) | Startup, median (s) | Real memory, max / avg (MB) | CPU, max / avg (%) |
+|---|---|---|---|---|---|
+| [`optomised-v0.5`](https://github.com/mm-camelcase/user-service/tree/optomised-v0.5) | Single stage, full JDK | 273.1 | not measured | not measured | not measured |
+| [`optomised-v1`](https://github.com/mm-camelcase/user-service/tree/optomised-v1) | Multi-stage, Zulu JDK 17 runtime | 239.2 | not measured | not measured | not measured |
+| [`optomised-v2`](https://github.com/mm-camelcase/user-service/tree/optomised-v2) | Multi-stage, distroless Java 17 runtime | 135.3 | 8.70 | not measured | not measured |
+| [`optomised-v3`](https://github.com/mm-camelcase/user-service/tree/optomised-v3) | Same Dockerfile as v2, adds CI caching | 145.6 | not measured | not measured | not measured |
+| [`optomised-v4`](https://github.com/mm-camelcase/user-service/tree/optomised-v4) | GraalVM native image on `ubuntu:22.04` | 122.9 | 0.43 | 214.2 / 204.0 | 7.0 / 1.6 |
+| JVM run (variant not recorded) | Baseline for memory and CPU | not recorded | not recorded | 348.4 / 341.9 | 159.7 / 19.6 |
 
-The project focuses on two primary areas of optimisation:
+The branch names are spelt `optomised`. That is how they exist in `user-service`.
 
-1. **Build Workflow Optimisations**
-2. **Runtime Performance Optimisations**
+How each column was measured:
 
-Each optimisation technique is explored in detail, with links to corresponding branches where the implementations can be found.
+- **Image size:** compressed size of the `linux/amd64` image for the matching tag of [`camelcasemm/user-service`](https://hub.docker.com/r/camelcasemm/user-service/tags) on Docker Hub, read from the Docker Hub API on 24 December 2026. 1 MB is 1,000,000 bytes.
+- **Startup:** the time in Spring Boot's `Started UserApplication in X seconds` log line, default profile (in-memory H2). Median of 5 runs of the published image, measured on 24 December 2026. Log lines and machine details are in [`results/startup-v2.txt`](results/startup-v2.txt) and [`results/startup-v4.txt`](results/startup-v4.txt).
+- **Memory and CPU:** `psrecord` sampling the application process once a second while [`scripts/load-test.sh`](scripts/load-test.sh) ran. Raw samples are in [`results/standard.txt`](results/standard.txt) (JVM, 51 samples) and [`results/native.txt`](results/native.txt) (native, 55 samples). They were committed in January 2025. The logs do not record the image tag or the machine.
 
----
+### What the numbers show
 
-## 1. Build Workflow Optimisations
+- **Image size:** the native image is 55% smaller than the single-stage JDK image. It is only 9% smaller than the distroless JVM image (122.9 MB against 135.3 MB), because its runtime stage is `ubuntu:22.04` with extra packages installed. Unpacked on disk it is not smaller at all: `docker images` shows 297 MB against 283 MB.
+- **Startup:** the native build started about 20 times faster than the distroless JVM build. The 5 runs ranged from 7.4 to 9.7 s for v2 and from 0.42 to 0.47 s for v4.
+- **Memory:** against the JVM run, real memory for the native build was 39% lower at peak and 40% lower on average. Virtual memory was about 81% lower (1.7 GB against 8.9 GB).
+- **CPU:** average CPU was 92% lower (1.6% against 19.6%) and peak CPU 96% lower (7% against 160%). The run is short, so the JVM figures include its warm-up. This says nothing about throughput.
 
-Efficient build workflows reduce development cycle times and improve deployment efficiency. The following optimisations target build processes:
+### Limits of these measurements
 
-### Multi-Stage Builds ([`user-service example`](https://github.com/mm-camelcase/user-service/blob/optomised-v1/Dockerfile))
+- Memory and CPU come from one run of each build. The load is light and sequential: a couple of hundred `curl` requests with pauses between them.
+- Startup times are from a development machine that was also doing other work. They depend heavily on the machine and on what else it is running.
+- Sampling once a second can miss short peaks.
+- The builds are not identical apart from packaging. The v4 branch also adds Micrometer Prometheus dependencies and an actuator endpoint.
 
-**Description:** Multi-stage builds split the build and runtime environments into separate Docker layers, reducing the final image size and simplifying deployment processes. By using multi-stage builds, you can exclude unnecessary tools from the final image and reduce security risks.  
+## Memory and CPU graphs
 
-Example Dockerfile snippet:
+The two graphs use different scales on both y axes, so compare the numbers on the axes and not the shapes.
+
+| JVM | GraalVM native |
+|---|---|
+| ![Line graph of the JVM run over about 50 seconds. CPU peaks near 160% about 5 seconds in, then mostly stays under 30%. Real memory holds at about 320 to 350 MB.](results/standard.png) | ![Line graph of the native run over about 54 seconds. CPU never goes above 7%. Real memory holds at about 198 MB, then steps up to 214 MB at 35 seconds.](results/native.png) |
+
+## The variants
+
+### Multi-stage build (v1)
+
+A build stage compiles the jar with Gradle. A second stage copies only the jar into the runtime image. This is the [`optomised-v1` Dockerfile](https://github.com/mm-camelcase/user-service/blob/optomised-v1/Dockerfile):
+
 ```dockerfile
 # Stage 1: Build
-FROM maven:3.9.5-eclipse-temurin-17 as builder
+FROM gradle:8.3-jdk17 AS builder
 WORKDIR /app
-COPY . .
-RUN mvn clean package -DskipTests
+
+# Copy Gradle files for dependency caching
+COPY gradle /app/gradle
+COPY gradlew /app/gradlew
+COPY build.gradle /app/build.gradle
+COPY settings.gradle /app/settings.gradle
+
+# Pre-fetch dependencies
+RUN ./gradlew dependencies --no-daemon
+
+# Copy the rest of the source code
+COPY src /app/src
+
+# Build the application
+RUN ./gradlew build --no-daemon
 
 # Stage 2: Runtime
-FROM amazoncorretto:17-alpine
+FROM azul/zulu-openjdk:17-latest
 WORKDIR /app
-COPY --from=builder /app/target/*.jar app.jar
-ENTRYPOINT ["java", "-jar", "app.jar"]
+
+# Copy the JAR from the build stage
+COPY --from=builder /app/build/libs/user-*-SNAPSHOT.jar /app/user.jar
+
+# Expose the port
+EXPOSE 8080
+
+# Set the command to run the application
+CMD ["sh", "-c", "java -jar /app/user.jar"]
 ```
 
-**Key Benefits:**
+The runtime image here is still a full JDK. v2 changes that.
 
-- Smaller image size (see size comparisons between [Single-Stage Builds](#table-1-single-stage-builds-jdk-included) and [Multi-Stage Builds](#table-2-multi-stage-builds-jdk-for-build-stage-jre-for-runtime) below )
-- Reduced build times
-- Improved security by minimising the attack surface
-- Simpler CI/CD Pipelines
+### Distroless runtime (v2)
 
----
+The runtime stage changes to [`gcr.io/distroless/java17`](https://github.com/mm-camelcase/user-service/blob/optomised-v2/Dockerfile#L21), which has no shell or package manager. The compressed image drops from 239.2 MB to 135.3 MB.
 
-### Gradle & Docker Caching ([`user-service example`](https://github.com/mm-camelcase/user-service/blob/optomised-v3/Dockerfile))
+### CI caching (v3)
 
-**Description:** This technique leverages caching mechanisms for Gradle and Docker layers to avoid redundant build steps and speed up subsequent builds. Caching is essential for large projects, where rebuilding the same layers repeatedly can waste time and resources.
+The Dockerfile is the same as v2. The change is in the [`optomised-v3` workflow](https://github.com/mm-camelcase/user-service/blob/optomised-v3/.github/workflows/build-and-deploy.yml), which uses `actions/cache` for two things:
 
-**Key Benefits:**
+- the Gradle caches and wrapper on the runner, keyed on the Gradle files;
+- the Docker Buildx layer cache, keyed on the branch name and the Dockerfile.
 
-- Faster build times by avoiding redundant steps
-- Reduced network usage during builds
-- Optimised CI/CD pipelines for faster deployments
+The aim is that a change to Java source alone does not repeat the earlier steps of the build. Build and push times were not captured in committed logs, so none are quoted here.
 
-Example Gradle Cache Workflow:
-```yml
-...
-      # Cache Gradle dependencies
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            gradle-${{ runner.os }}-
-            gradle-
-...
+### GraalVM native image (v4)
+
+The [`optomised-v4` Dockerfile](https://github.com/mm-camelcase/user-service/blob/optomised-v4/Dockerfile#L15) compiles the service with the GraalVM `nativeCompile` Gradle task and copies the executable into `ubuntu:22.04`. No JVM is needed at run time. The published image dates from 3 January 2025 and the branch no longer builds (see [How to reproduce](#how-to-reproduce)).
+
+The usual trade-offs of native images are longer builds, platform-specific binaries, and extra configuration for code that relies on reflection. Build time was not measured here.
+
+## How to reproduce
+
+You need Docker, `git`, `curl` and Python with [`psrecord`](tools/psrecord/README.md). Port 8080 must be free. Remove the old `user-service` container before starting another.
+
+The quickest way is to run a published image:
+
+```sh
+docker run -d --name user-service -p 8080:8080 camelcasemm/user-service:optomised-v4
+docker logs user-service | grep "Started UserApplication"
 ```
 
-Example Docker Layer Cache Workflow:
-```yml
-...
-      # Cache Docker layers
-      - name: Cache Docker layers
-        uses: actions/cache@v4
-        with:
-          path: /tmp/.buildx-cache
-          key: docker-cache-${{ github.ref_name }}-${{ hashFiles('Dockerfile') }}
-          restore-keys: |
-            docker-cache-${{ github.ref_name }}-
-            docker-cache-
-...
+Change the tag to run another variant.
+
+To build from source (shown for v2):
+
+```sh
+git clone https://github.com/mm-camelcase/user-service.git
+cd user-service
+git checkout optomised-v2
+docker build -t user-service:v2 .
+docker run -d --name user-service -p 8080:8080 user-service:v2
 ```
 
-**Results:**
+What builds today (checked 24 December 2026):
 
-Caching significantly reduced the build and push time for a Java source code change (with no modifications to Gradle dependencies or the Dockerfile).
+- v1 and v2 build. v3 has the same Dockerfile as v2 and was not built separately.
+- v4 does **not** build. The branch head asks for `io.micrometer:micrometer-system`, which does not exist. The commit before it, `9e445f3`, gets further, then fails because the GraalVM 22.3 builder image cannot download `native-image`: the component catalogue it uses returns 404. Use the published image.
+- v0.5 does not build. It copies a jar built outside Docker, and its base image `openjdk:17-jdk-slim` is no longer on Docker Hub.
 
-| Metric          | `no caching` | `caching enabled` |
-|-----------------|-----------------|----------------|
-| Build Time      | 57 s           | 4s          |
-| Push Time       | 28 s            | 2s          |
+Then measure. In one terminal, find the process ID and start `psrecord`:
 
----
+```sh
+docker top user-service            # note the PID
+psrecord <PID> --log native.txt --plot native.png --interval 1
+```
 
-## 2. Runtime Performance Optimisations
+In a second terminal, run the load script from this repository:
 
-Optimising runtime performance can significantly improve application scalability and reduce operational costs. The following techniques focus on runtime improvements:
+```sh
+git clone https://github.com/mm-camelcase/optimised-java.git
+cd optimised-java
+bash scripts/load-test.sh
+```
 
-### Lightweight Runtime Image ([`user-service example`](https://github.com/mm-camelcase/user-service/blob/optomised-v2/Dockerfile#L21))
-
-**Description:** Using lightweight base images, such as Alpine or Distroless, reduces the final image size and enhances security by limiting the number of installed packages. This can improve application performance and reduce cloud infrastructure costs.
-
-**Key Benefits:**
-
-- Smaller image sizes
-- Enhanced security
-- Reduced resource consumption
-
-Here are commonly used Java 17 base images for various requirements. Image sizes vary significantly, affecting resource usage and costs, so choosing an optimised image can help lower cloud expenses.
-
-##### Table 1: Single-Stage Builds (JDK Included)
-
-| **Image**                          | **Base OS**      | **Size**   | **Use Case**                    | **Pros**                                            | **Cons**                              |
-|------------------------------------|------------------|------------|---------------------------------|----------------------------------------------------|---------------------------------------|
-| `eclipse-temurin:17-jdk`           | Debian/Ubuntu    | ~300 MB    | General purpose                 | Well-maintained, widely used, secure               | Larger image size                     |
-| `amazoncorretto:17`                | Amazon Linux 2   | ~200 MB    | AWS deployments                 | Optimised for AWS, long-term support by Amazon     | Tied to AWS ecosystem                 |
-| `openjdk:17-jdk`                   | Debian/Ubuntu    | ~300 MB    | General purpose                 | Official OpenJDK build, widely compatible          | Larger size compared to other JDKs    |
-| `eclipse-temurin:17-jdk-alpine`    | Alpine Linux     | ~80 MB     | Minimal image size              | Very small image, suitable for lightweight apps    | Potential compatibility issues        |
-| `ghcr.io/graalvm/graalvm-ce:java17`| Oracle Linux     | ~350 MB    | Native builds and performance   | Supports native compilation with `native-image`    | Larger size and complex native builds |
-
-##### Table 2: Multi-Stage Builds (JDK for Build Stage, JRE for Runtime)
-
-| **Runtime Image**                  | **Base OS**      | **Size**   | **Use Case**                    | **Pros**                                            | **Cons**                              |
-|------------------------------------|------------------|------------|---------------------------------|----------------------------------------------------|---------------------------------------|
-| `eclipse-temurin:17-jre`           | Debian/Ubuntu    | ~70 MB     | General purpose runtime         | Well-maintained, widely used, secure               | Slightly larger than Alpine-based JRE |
-| `amazoncorretto:17-al2-jre`        | Amazon Linux 2   | ~40 MB     | AWS deployments                 | Optimised for AWS, secure                          | AWS-specific                          |
-| `eclipse-temurin:17-jre-alpine`    | Alpine Linux     | ~30 MB     | Minimal image size              | Very small, suitable for lightweight apps          | Potential glibc compatibility issues  |
-| `cgr.dev/chainguard/jre:17`        | Distroless       | ~50 MB     | Security-focused runtime        | Minimal attack surface, no shell                  | Limited debugging options             |
-| `gcr.io/distroless/java17-debian11`| Distroless       | ~50 MB     | Secure production deployments   | Reduced attack surface, no package manager         | No shell or package manager           |
-| `ghcr.io/graalvm/graalvm-ce:java17`| Oracle Linux     | ~80 MB     | Native builds                   | Use `native-image` to produce a native executable  | Native builds require more setup      |
-
----
-
-### GraalVM Native Image ([`user-service example`](https://github.com/mm-camelcase/user-service/blob/optomised-v4/Dockerfile#L15))
-
-**Description:** GraalVM enables Java applications to be compiled into native executables, resulting in faster startup times and lower memory usage. This is particularly beneficial for serverless environments and microservices where cold start times are critical.
-
-**Key Benefits:**
-
-- Faster startup times
-- Reduced resource usage
-- Faster startup times.
-- Optimised for microservices and serverless functions
-
-**Caveats of Using Native Images:**
-
-While native images (e.g., using **GraalVM Native Image**) offer significant advantages in terms of reduced startup time and lower memory usage, they also come with several caveats and potential drawbacks that should be carefully considered before adopting them in production:
-
-Summary of Trade-offs:
-
-| **Benefit**               | **Caveat**                                     |
-|---------------------------|------------------------------------------------|
-| Faster startup time        | Longer build times                             |
-| Lower memory usage         | Increased build complexity                     |
-| Reduced cold start issues  | Limited reflection support                     |
-| Cloud-native friendly      | Compatibility issues with some libraries       |
-| No JVM required at runtime | Platform-specific builds                       |
-
-Native images are best suited for cloud-native, serverless, and microservices architectures where startup time and memory consumption are critical. However, for long-running, CPU-intensive applications, traditional JVM builds may be more efficient.
-
-**Results:**
-
-Since JVM metrics are not available with native builds, the statistics were gathered using docker stats combined with the [psrecord tool](tools/psrecord/README.md). A simple [load test](scripts/load-test.sh) was used to measure CPU and memory consumption during the test. The graphs below show the comparison between the standard JVM and GraalVM Native Image.   
-  
-
-| ![Standard Image](results/standard.png) | ![Native Image](results/native.png) |
-|--------------------------------------|------------------------------------------|
-| **Standard Image**                          | **Native Image**                            |
-
-  
-  
-This table highlights the differences between Standard JVM and GraalVM Native Image builds.
-  
-
-
-| Metric                  | Standard JVM     | GraalVM Native Image |
-|-------------------------|------------------|----------------------|
-| Max CPU Usage (%)       | 159.7            | 7.0                  |
-| Average CPU Usage (%)   | 19.63            | 1.58                 |
-| Max Real Memory (MB)    | 348.42           | 214.16               |
-| Average Real Memory (MB)| 341.92           | 203.98               |
-| Max Virtual Memory (MB) | 8924.07          | 1704.35              |
-| Average Virtual Memory (MB) | 8916.54       | 1695.44              |
-| Startup Time (s)        | 12.24            | 0.067                |
-
-**Key Takeaway:**
-
-The comparison highlights a **dramatic reduction in resource usage** when switching from **Standard JVM** to **GraalVM Native Image**:
-
-- 🔥 **CPU Usage:**  
-  Max CPU drops from **159.7%** to just **7%**, with an average reduction of nearly **90%**.
-
-- 💾 **Memory Consumption:**  
-  - **Real Memory** reduced by over **35%**.  
-  - **Virtual Memory** drops from **~8.9 GB** to **~1.7 GB**, a reduction of more than **80%**.
-
-- ⚡ **Startup Time:**  
-  Startup time improves **drastically** from **12.24 seconds** to just **0.067 seconds**, making GraalVM ideal for **serverless** and **microservices**.
-
-## 💰 Potential Cost Savings
-
-These improvements can lead to:
-- **Lower cloud infrastructure costs** due to reduced CPU and memory usage.
-- **Improved scalability** with faster startup times, reducing cold start penalties in **pay-per-use serverless models**.
-- **Better user experience** with faster response times.
-
-Switching to **GraalVM Native Image** can be a **game-changer** for **high-traffic microservices** or **serverless applications**, offering both **performance gains** and **significant cost savings** at scale.
-
-### Realistic Example of ECS Cost Savings
-For a typical **AWS ECS task**, a Java application using a **Standard JVM** may require **2 vCPU** and **4 GB memory** to handle a given workload. By optimising with **GraalVM Native Image**, the same application can run efficiently with **0.5 vCPU** and **1 GB memory**.
-
-| **Configuration**        | **Standard JVM**       | **GraalVM Native Image** |
-|--------------------------|------------------------|--------------------------|
-| vCPU                     | 2                      | 0.5                      |
-| Memory (GB)              | 4                      | 1                        |
-| Estimated Cost/Month     | ~$100/month            | ~$25/month               |
-| **Total Cost (50 Tasks)** | ~$5,000/month          | ~$1,250/month            |
-
-Assuming a fleet of **50 ECS tasks**, switching to GraalVM could result in **monthly savings of ~$3,750**, or **~$45,000 annually**.
-
-
-## Further Optimisation Techniques
-
-The techniques covered in this repository — multi-stage builds, lightweight runtime images, Gradle and Docker caching, and GraalVM native images — are among the most impactful ways to optimise Java/Spring Boot applications. These approaches significantly improve performance by reducing build times, lowering memory and CPU usage, and minimising image sizes.
-
-However, there are several additional techniques that could further enhance your Java applications. These methods were not covered in this repository but are worth considering based on your project's specific requirements:
-
-### **Other Optimisation Techniques to Explore**
-
-1. **JVM Tuning**  
-   - Customise garbage collection (e.g., G1GC, ZGC)  
-   - Optimise heap size and thread usage based on application load
-
-2. **Lazy Bean Initialization**  
-   - Reduce startup time by only initializing beans when they are first required
-
-3. **AOT Compilation (Spring Native)**  
-   - Use Spring's Ahead-of-Time (AOT) compilation for even faster startup and lower memory footprint
-
-4. **Quarkus or Micronaut Frameworks**  
-   - Explore alternative JVM frameworks that are designed to optimise for cloud-native environments
-
-5. **JIT Profiling**  
-   - Use tools like JFR (Java Flight Recorder) and Mission Control to profile and optimise runtime performance
-
-6. **Container Optimisation**  
-   - Limit container resource usage with Kubernetes resource requests/limits  
-
-7. **Database Connection Pooling**  
-   - Fine-tune your HikariCP or other connection pool configurations for better performance
-
-8. **Caching Strategies**  
-   - Implement appropriate caching layers (e.g., Redis, Caffeine) to reduce repetitive calls to slow services or databases
-
-9. **Reactive Programming**  
-   - Consider frameworks like Project Reactor to optimise resource usage for high-throughput, non-blocking applications
-
-10. **Security Hardening and Scanning**  
-    - Use tools to scan for vulnerabilities and harden your Docker images and dependencies
-
-These additional techniques can be layered on top of the existing optimisations in this project to achieve even greater performance gains. Each of them addresses different aspects of Java application performance and should be considered as part of a holistic optimisation strategy.
+Stop `psrecord` with Ctrl-C when the script finishes. `psrecord` needs to see the process, so run it on the Docker host. With Docker Desktop on macOS or Windows, containers run inside its own virtual machine and the PID is not visible from your shell.

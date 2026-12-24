@@ -1,0 +1,10 @@
+# Spring Boot startup log lines for camelcasemm/user-service:optomised-v2, default profile.
+# Measured 24 December 2026. 5 runs with docker run, alternating v2 and v4,
+# each started when the 1 minute load average was below 2.
+# Machine: 12th Gen Intel(R) Core(TM) i7-1255U, 4 CPUs and 8 GB visible to Docker 29.10 (WSL2 kernel).
+# The machine was also doing other work, so treat these as indicative.
+2026-12-24T18:06:50.085Z  INFO 1 --- [user] [           main] com.mm.user.UserApplication              : Started UserApplication in 7.441 seconds (process running for 8.259)
+2026-12-24T18:08:02.756Z  INFO 1 --- [user] [           main] com.mm.user.UserApplication              : Started UserApplication in 8.313 seconds (process running for 8.964)
+2026-12-24T18:11:06.168Z  INFO 1 --- [user] [           main] com.mm.user.UserApplication              : Started UserApplication in 9.727 seconds (process running for 10.364)
+2026-12-24T18:13:39.314Z  INFO 1 --- [user] [           main] com.mm.user.UserApplication              : Started UserApplication in 9.193 seconds (process running for 9.873)
+2026-12-24T18:14:42.081Z  INFO 1 --- [user] [           main] com.mm.user.UserApplication              : Started UserApplication in 8.698 seconds (process running for 9.254)
