@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 592" width="560" height="592" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif">
+<title id="t">How Java Optimised works</title>
+<desc id="d">One small service, user-service, on Spring Boot 3.3 and Java 17, is built five ways, one branch each. The compressed image sizes are: v0.5, single stage with a full JDK, 273.1 MB; v1, multi-stage with a Zulu JDK 17 runtime, 239.2 MB; v2, multi-stage with a distroless Java 17 runtime, 135.3 MB; v3, the same Dockerfile as v2 with CI caching, 145.6 MB; v4, a GraalVM native image on ubuntu:22.04, 122.9 MB. Three things were measured: image size for all five from the Docker Hub API, startup for v2 and v4 as the median of 5 runs, and memory and CPU for v4 and one JVM run with psrecord under a light load. The raw samples, log lines and graphs are in the results folder of this repository.</desc>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#b3a99d"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0 0 5 10 10z" fill="#b3a99d"/></marker>
+<style>
+.l{font-size:11px;font-weight:600;letter-spacing:1.4px;fill:#b3a99d}
+.t{font-size:16px;font-weight:600;fill:#f4efe8}
+.n{font-size:12.5px;fill:#b3a99d}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;font-size:12.5px;font-weight:600;fill:#ff8a5c}
+.w{font-size:11.5px;font-weight:600;fill:#ff8a5c}
+</style>
+</defs>
+<rect x="1" y="1" width="558" height="590" rx="14" fill="#16130f" stroke="#3a332c" stroke-width="2"/>
+<rect x="100" y="18" width="360" height="58" rx="10" fill="#221c17" stroke="#3a332c"/>
+<text class="l" x="118" y="40">ONE SERVICE</text>
+<text class="t" x="118" y="63">user-service</text>
+<text class="n" x="442" y="63" text-anchor="end">Spring Boot 3.3, Java 17</text>
+<line x1="280" y1="78" x2="280" y2="102" stroke="#b3a99d" stroke-width="1.5" marker-end="url(#a)"/>
+<text class="w" x="292" y="95">five builds, one branch each</text>
+<rect x="20" y="106" width="520" height="268" rx="12" fill="#1c1814" stroke="#4a4037"/>
+<circle cx="42" cy="128" r="4.5" fill="#ff8a5c"/>
+<text class="l" x="54" y="132">FIVE BUILDS</text>
+<text class="n" x="522" y="132" text-anchor="end">compressed image size</text>
+<rect x="36" y="146" width="153.333" height="100" rx="9" fill="#221c17" stroke="#3a332c"/>
+<text class="t" x="50" y="172">v0.5</text>
+<text class="n" x="50" y="193">single stage</text>
+<text class="n" x="50" y="211">full JDK</text>
+<text class="m" x="50" y="229">273.1 MB</text>
+<line x1="191.333" y1="196" x2="199.333" y2="196" stroke="#b3a99d" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="203.333" y="146" width="153.333" height="100" rx="9" fill="#221c17" stroke="#3a332c"/>
+<text class="t" x="217.333" y="172">v1</text>
+<text class="n" x="217.333" y="193">multi-stage</text>
+<text class="n" x="217.333" y="211">Zulu JDK 17</text>
+<text class="m" x="217.333" y="229">239.2 MB</text>
+<line x1="358.667" y1="196" x2="366.667" y2="196" stroke="#b3a99d" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="370.667" y="146" width="153.333" height="100" rx="9" fill="#221c17" stroke="#3a332c"/>
+<text class="t" x="384.667" y="172">v2</text>
+<text class="n" x="384.667" y="193">multi-stage</text>
+<text class="n" x="384.667" y="211">distroless Java 17</text>
+<text class="m" x="384.667" y="229">135.3 MB</text>
+<rect x="36" y="258" width="237" height="100" rx="9" fill="#221c17" stroke="#3a332c"/>
+<text class="t" x="50" y="284">v3</text>
+<text class="n" x="50" y="305">same Dockerfile as v2</text>
+<text class="n" x="50" y="323">adds CI caching</text>
+<text class="m" x="50" y="341">145.6 MB</text>
+<line x1="275" y1="308" x2="283" y2="308" stroke="#b3a99d" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="287" y="258" width="237" height="100" rx="9" fill="#221c17" stroke="#3a332c"/>
+<text class="t" x="301" y="284">v4</text>
+<text class="n" x="301" y="305">GraalVM native image</text>
+<text class="n" x="301" y="323">on ubuntu:22.04</text>
+<text class="m" x="301" y="341">122.9 MB</text>
+<line x1="280" y1="376" x2="280" y2="400" stroke="#b3a99d" stroke-width="1.5" marker-end="url(#a)"/>
+<text class="w" x="292" y="393">measured</text>
+<rect x="20" y="404" width="164" height="82" rx="9" fill="#221c17" stroke="#3a332c"/>
+<text class="l" x="34" y="426">ALL FIVE</text>
+<text class="t" x="34" y="449">Image size</text>
+<text class="n" x="34" y="470">Docker Hub API</text>
+<rect x="198" y="404" width="164" height="82" rx="9" fill="#221c17" stroke="#3a332c"/>
+<text class="l" x="212" y="426">V2 AND V4</text>
+<text class="t" x="212" y="449">Startup</text>
+<text class="n" x="212" y="470">median of 5 runs</text>
+<rect x="376" y="404" width="164" height="82" rx="9" fill="#221c17" stroke="#3a332c"/>
+<text class="l" x="390" y="426">V4, ONE JVM RUN</text>
+<text class="t" x="390" y="449">Memory, CPU</text>
+<text class="n" x="390" y="470">psrecord, light load</text>
+<line x1="280" y1="488" x2="280" y2="512" stroke="#b3a99d" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="100" y="516" width="360" height="58" rx="10" fill="#221c17" stroke="#3a332c"/>
+<text class="l" x="118" y="538">THIS REPOSITORY</text>
+<text class="t" x="118" y="561">results/</text>
+<text class="n" x="442" y="561" text-anchor="end">raw samples, log lines, graphs</text>
+</svg>
