@@ -1,18 +1,23 @@
-# Java Optimised
+<h1 align="center">Java Optimised</h1>
 
-Five builds of one small Spring Boot 3.3 / Java 17 CRUD service, from a single-stage JDK image to a GraalVM native image, with what was measured for each. The compressed image went from 273.1 MB to 122.9 MB, and the native build started in 0.43 s against 8.70 s for the distroless JVM build and used about 40% less memory than a JVM run under the same light load.
+<p align="center">
+  <strong>Five builds of one small Spring Boot service, and what was measured for each.</strong><br>
+  A Spring Boot 3.3 / Java 17 CRUD service, built five ways: from a single-stage JDK image to a GraalVM native image.
+</p>
 
-| | |
-| --- | --- |
-| **Status** | Results and method. Some figures were not measured, and v0.5 and v4 no longer build from source. See [Limits](#limits). |
-| **Stack** | Docker, Bash and `psrecord`. The service measured is Spring Boot 3.3 on Java 17, with a GraalVM native build. |
-| **Run it** | Run a published image, then record it: see [Run it](#run-it) |
-| **Check it** | `bash -n scripts/load-test.sh` (a syntax check of the load script) |
-| **For agents** | [`AGENTS.md`](AGENTS.md) |
-| **Licence** | [MIT](LICENSE) |
+<p align="center">
+  <img alt="Java" src="https://img.shields.io/badge/Java-orange?logo=openjdk&logoColor=white">
+  <img alt="Spring Boot" src="https://img.shields.io/badge/Spring_Boot-6DB33F?logo=springboot&logoColor=white">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white">
+</p>
 
-> [!NOTE]
-> The Java code, Dockerfiles and CI workflows are not in this repository. Each variant is a branch of [`mm-camelcase/user-service`](https://github.com/mm-camelcase/user-service). This repository holds the results, the load script and the method.
+<p align="center">
+  <a href="#run-it">Run it</a> ·
+  <a href="#results">Results</a> ·
+  <a href="#the-variants">The variants</a> ·
+  <a href="#limits">Limits</a> ·
+  <a href="AGENTS.md">For agents</a>
+</p>
 
 <p align="center">
   <picture>
@@ -20,6 +25,12 @@ Five builds of one small Spring Boot 3.3 / Java 17 CRUD service, from a single-s
     <img src="docs/readme/overview-light.svg" width="560" alt="Diagram: One small service, user-service, on Spring Boot 3.3 and Java 17, is built five ways, one branch each. The compressed image sizes are: v0.5, single stage with a full JDK, 273.1 MB; v1, multi-stage with a Zulu JDK 17 runtime, 239.2 MB; v2, multi-stage with a distroless Java 17 runtime, 135.3 MB; v3, the same Dockerfile as v2 with CI caching, 145.6 MB; v4, a GraalVM native image on ubuntu:22.04, 122.9 MB. Three things were measured: image size for all five from the Docker Hub API, startup for v2 and v4 as the median of 5 runs, and memory and CPU for v4 and one JVM run with psrecord under a light load. The raw samples, log lines and graphs are in the results folder of this repository.">
   </picture>
 </p>
+
+**Status:** results, the load script and the method. The Java code, Dockerfiles and CI workflows are not in this repository: each variant is a branch of [`mm-camelcase/user-service`](https://github.com/mm-camelcase/user-service). Some figures were not measured, and v0.5 and v4 no longer build from source. See [Limits](#limits).
+
+**Stack:** Docker, Bash and `psrecord`. The service measured is Spring Boot 3.3 on Java 17, with a GraalVM native build.
+
+The compressed image went from 273.1 MB to 122.9 MB, and the native build started in 0.43 s against 8.70 s for the distroless JVM build and used about 40% less memory than a JVM run under the same light load.
 
 ## What it shows
 
