@@ -38,7 +38,7 @@ Measurements for five builds of one small Spring Boot service, from a full JDK i
 
 ## Pointers
 
-- `README.md`: the results table, how each column was measured, the limits and how to reproduce.
+- `README.md`: the results table, how each column was measured, the limits, and how to reproduce under "Run it".
 - `results/`: raw `psrecord` samples, startup log lines and the two graphs.
 - `scripts/load-test.sh`: the load used for the memory and CPU runs.
 - `tools/psrecord/README.md`: how to record a process with `psrecord`.
