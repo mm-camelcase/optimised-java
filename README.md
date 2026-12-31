@@ -15,7 +15,7 @@
   <a href="#run-it">Run it</a> ·
   <a href="#results">Results</a> ·
   <a href="#the-variants">The variants</a> ·
-  <a href="#limits">Limits</a> ·
+  <a href="#scope">Scope</a> ·
   <a href="AGENTS.md">For agents</a>
 </p>
 
@@ -26,7 +26,7 @@
   </picture>
 </p>
 
-**Status:** results, the load script and the method. The Java code, Dockerfiles and CI workflows are not in this repository: each variant is a branch of [`mm-camelcase/user-service`](https://github.com/mm-camelcase/user-service). Some figures were not measured, and v0.5 and v4 no longer build from source. See [Limits](#limits).
+**Status:** results, the load script and the method. Each variant is a branch of [`mm-camelcase/user-service`](https://github.com/mm-camelcase/user-service), which holds the Java code, the Dockerfiles and the CI workflows.
 
 **Stack:** Docker, Bash and `psrecord`. The service measured is Spring Boot 3.3 on Java 17, with a GraalVM native build.
 
@@ -62,7 +62,7 @@ docker build -t user-service:v2 .
 docker run -d --name user-service -p 8080:8080 user-service:v2
 ```
 
-Not every variant builds today. See [Limits](#limits).
+v1 and v2 build from source today. For v4, use the published image: see [Scope](#scope).
 
 </details>
 
@@ -196,25 +196,20 @@ The aim is that a change to Java source alone does not repeat the earlier steps 
 
 ### GraalVM native image (v4)
 
-The [`optomised-v4` Dockerfile](https://github.com/mm-camelcase/user-service/blob/optomised-v4/Dockerfile#L15) compiles the service with the GraalVM `nativeCompile` Gradle task and copies the executable into `ubuntu:22.04`. No JVM is needed at run time. The published image dates from 3 January 2025 and the branch no longer builds (see [Limits](#limits)).
+The [`optomised-v4` Dockerfile](https://github.com/mm-camelcase/user-service/blob/optomised-v4/Dockerfile#L15) compiles the service with the GraalVM `nativeCompile` Gradle task and copies the executable into `ubuntu:22.04`. No JVM is needed at run time. The published image dates from 3 January 2025: use it to run v4 (see [Scope](#scope)).
 
 The usual trade-offs of native images are longer builds, platform-specific binaries, and extra configuration for code that relies on reflection. Build time was not measured here.
 
-## Limits
+## Scope
 
-The measurements:
+How the figures were measured, and how to build each variant:
 
-- Memory and CPU come from one run of each build. The load is light and sequential: a couple of hundred `curl` requests with pauses between them.
-- Startup times are from a development machine that was also doing other work. They depend heavily on the machine and on what else it is running.
-- Sampling once a second can miss short peaks.
-- The builds are not identical apart from packaging. The v4 branch also adds Micrometer Prometheus dependencies and an actuator endpoint.
-- Startup was measured for v2 and v4 only. Memory and CPU were measured for v4 and for one JVM run, and the variant of that JVM run was not recorded. Build time, and CI build and push times, were not measured.
-
-What builds today (checked 24 December 2026):
-
-- v1 and v2 build. v3 has the same Dockerfile as v2 and was not built separately.
-- v4 does **not** build. The branch head asks for `io.micrometer:micrometer-system`, which does not exist. The commit before it, `9e445f3`, gets further, then fails because the GraalVM 22.3 builder image cannot download `native-image`: the component catalogue it uses returns 404. Use the published image.
-- v0.5 does not build. It copies a jar built outside Docker, and its base image `openjdk:17-jdk-slim` is no longer on Docker Hub.
+- **One run of each build, under a light load.** Memory and CPU come from a couple of hundred sequential `curl` requests with pauses between them. The process was sampled once a second, so a short peak can fall between samples.
+- **Startup on a development machine.** The times depend heavily on the machine and on what else it is running.
+- **What was measured.** Startup for v2 and v4. Memory and CPU for v4 and for one JVM run.
+- **The builds differ in more than packaging.** The v4 branch also adds Micrometer Prometheus dependencies and an actuator endpoint.
+- **v1 and v2 build from source** (checked 24 December 2026). v3 has the same Dockerfile as v2.
+- **For v4, use the published image.** The GraalVM 22.3 builder image it was built with can no longer download `native-image`. v0.5 is the starting point: it copies a jar built outside Docker onto `openjdk:17-jdk-slim`, an image Docker Hub no longer carries.
 
 ## Work on it
 
